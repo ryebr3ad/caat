@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>CAAT</title>
+<link rel="stylesheet" href="/inventory.css">
+<header>
+  <h1>CAAT</h1>
+  <p>Cards Are Assets Too</p>
+</header>
+<main>
+  <section>
+    <div class="right"><strong>TCGCSV · Daily prices</strong><button id="refresh" class="primary">Refresh
+        prices</button></div>
+    <p id="sync" role="status"></p>
+    <div class="controls"><label class="grow">Optional seller CSV<input id="csv" type="file"
+          accept=".csv,text/csv"></label>
+      <button id="reload">Reload workbook</button>
+    </div>
+    <p id="status" role="status" class="muted"></p>
+  </section>
+  <section class="controls">
+    <label class="grow">Find inventory<input id="search" type="search" placeholder="Search item names"></label>
+    <label>Sheet<select id="sheet">
+        <option value="">All inventory</option>
+      </select></label>
+    <label>Stock<select id="stock">
+        <option value="in">In stock</option>
+        <option value="">All lots</option>
+      </select></label>
+    <label>Price<select id="filter">
+        <option value="">All price statuses</option>
+        <option value="missing">Missing price</option>
+        <option value="priced">Has price</option>
+      </select></label>
+  </section>
+  <p id="count" class="muted"></p>
+  <section class="table-wrap">
+    <table id="rows-table">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Unit cost</th>
+          <th>TCG Low</th>
+          <th title="TCG Low minus unit cost">Low - cost</th>
+          <th title="(TCG Low minus unit cost) divided by unit cost">% vs. cost</th>
+          <th>TCG Market</th>
+          <th>TCG Mid</th>
+          <th>Purchased</th>
+          <th>Remaining</th>
+          <th>Total cost</th>
+          <th>Remaining cost</th>
+          <th>TCGplayer match</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+</main>
+<dialog id="history" aria-labelledby="history-title">
+  <div class="right">
+    <h2 id="history-title">Price history</h2>
+    <form method="dialog"><button>Close</button></form>
+  </div>
+  <strong id="history-name"></strong>
+  <p id="history-status" role="status"></p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Local date</th>
+          <th>TCG Low</th>
+          <th>TCG Market</th>
+          <th>TCG Mid</th>
+        </tr>
+      </thead>
+      <tbody id="history-rows"></tbody>
+    </table>
+  </div>
+</dialog>
+<dialog id="match">
+  <h2>Match a TCGplayer product</h2>
+  <p id="matchName"></p>
+  <label>Game <select id="game"></select></label>
+  <label>Set <select id="group"></select></label>
+  <p id="message" role="status"></p>
+  <label>Search products by name or ID<input id="lookup" type="search"></label>
+  <div id="choices"></div>
+  <div class="right"><button id="unlink">Remove match</button>
+    <form method="dialog"><button>Close</button></form>
+  </div>
+</dialog>
+<script type="module" src="/js/app.js"></script>
+
+</html>

@@ -123,6 +123,25 @@ th[aria-sort="descending"] button::after {
   content: ' \2193';
 }
 
+#rows-table th[aria-sort] {
+  background: #176547;
+  color: white;
+}
+
+#rows-table th[aria-sort] button {
+  background: transparent;
+  color: inherit;
+}
+
+#rows-table th[aria-sort] button::after {
+  color: inherit;
+  font-weight: bold;
+}
+
+#rows-table td.sorted {
+  background: #e1f4e9;
+}
+
 .table-wrap {
   overflow: auto;
   padding: 0
@@ -154,10 +173,6 @@ td:nth-child(n+2):nth-child(-n+11) {
 td a {
   color: #176547;
   text-underline-offset: 3px;
-}
-
-td:nth-child(3) {
-  font-weight: 700
 }
 
 .error {
@@ -222,6 +237,6 @@ dialog h2 {
   top: 0;
 }
 
-#rows button + button {
+#rows button+button {
   margin-top: 4px;
 }

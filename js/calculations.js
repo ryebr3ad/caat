@@ -16,8 +16,11 @@ export function columnValues(row, product) {
   const low = numeric(product?.low);
   const difference = cost == null || low == null ? null : low - cost;
   const change = difference == null || cost === 0 ? null : difference / cost;
+  const market = numeric(product?.market);
+  const mark_diff = market == null || low == null ? null : market - cost;
+  const mark_change = mark_diff == null || cost == null ? null : mark_diff / cost;
   return [
-    row.item, cost, low, difference, change, numeric(product?.market), numeric(product?.mid),
+    row.item, cost, low, difference, change, market, mark_diff, mark_change, numeric(product?.mid),
     numeric(row.quantity), numeric(row.remaining), numeric(row.total), numeric(row.remaining_cost)
   ];
 }

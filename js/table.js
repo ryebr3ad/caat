@@ -8,7 +8,8 @@ function compareRows(left, right, sort) {
   const a = left.values[sort.column];
   const b = right.values[sort.column];
   if (a == null || b == null) return Number(a == null) - Number(b == null);
-  return sort.direction * (sort.column === 0 ? names.compare(a, b) : a - b);
+  const comparison = sort.column === 0 ? names.compare(a, b) : a - b;
+  return sort.direction * comparison;
 }
 
 export class InventoryTable {
@@ -16,22 +17,33 @@ export class InventoryTable {
     this.openHistory = openHistory;
     this.store = store;
     this.openMatch = openMatch;
-    this.sort = { column: null, direction: 1 };
+    this.sort = null;
     const headers = document.querySelectorAll('#rows-table th:not(:last-child)');
     headers.forEach((header, column) => {
       const button = node('button', header.textContent);
       button.type = 'button';
       button.addEventListener('click', () => {
-        this.sort.direction = this.sort.column === column ? -this.sort.direction : 1;
-        this.sort.column = column;
+        this.toggleSort(column);
         headers.forEach(cell => cell.removeAttribute('aria-sort'));
-        header.setAttribute('aria-sort', this.sort.direction === 1 ? 'ascending' : 'descending');
+        if (this.sort) {
+          header.setAttribute('aria-sort', this.sort.direction === 1 ? 'ascending' : 'descending');
+        }
         this.render();
       });
       header.replaceChildren(button);
     });
     for (const id of ['search', 'sheet', 'stock', 'filter']) {
       el(id).addEventListener('input', () => this.render());
+    }
+  }
+
+  toggleSort(column) {
+    if (this.sort?.column !== column) {
+      this.sort = { column, direction: 1 };
+    } else if (this.sort.direction === 1) {
+      this.sort.direction = -1;
+    } else {
+      this.sort = null;
     }
   }
 
@@ -49,7 +61,7 @@ export class InventoryTable {
       if (el('filter').value === 'missing' && priced || el('filter').value === 'priced' && !priced) continue;
       visible.push({ row, sku, product, priced, values: columnValues(row, product) });
     }
-    if (this.sort.column !== null) visible.sort((a, b) => compareRows(a, b, this.sort));
+    if (this.sort) visible.sort((a, b) => compareRows(a, b, this.sort));
     for (const { row, sku, product, priced, values } of visible) {
       const tr = node('tr', '');
       const item = node('td', row.item);
@@ -62,12 +74,13 @@ export class InventoryTable {
       }
       item.append(node('small', row.sheet));
       tr.append(item);
-      const [, cost, low, difference, change, market, mid, purchased, remaining, total, balance] = values;
+      const [, cost, low, difference, change, market, mark_diff, mark_change, mid, purchased, remaining, total, balance] = values;
       const cells = [
         money(cost), money(low), money(difference), change == null ? '—' : percent.format(change),
-        money(market), money(mid), purchased, remaining, money(total), money(balance)
+        money(market), money(mark_diff), mark_change == null ? '—' : percent.format(mark_change), money(mid), purchased, remaining, money(total), money(balance)
       ];
       for (const value of cells) tr.append(node('td', value));
+      if (this.sort) tr.children[this.sort.column].classList.add('sorted');
       const match = node('td', '');
       const button = node('button', sku ? 'Edit match' : 'Match product');
       button.type = 'button';

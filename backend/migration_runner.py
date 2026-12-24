@@ -25,8 +25,8 @@ MIGRATION_PATTERN = re.compile(
     EXTENSION_PATTERN
 )
 
-def discover(directory):
-    migrations = {}
+def discover(directory: Path) -> list[Migration]:
+    migrations = []
     for path in directory.iterdir():
         if path.suffix.lower() != '.sql':
             continue
@@ -34,16 +34,22 @@ def discover(directory):
         if not match or not path.is_file():
             raise ValueError(f'Invalid migration filename: {path.name}')
         version = int(match[1])
-        if version in migrations:
-            raise ValueError(f'Duplicate migration version {version}')
         content = path.read_bytes()
         sql = content.decode('utf-8-sig')
         if not sql.strip():
             raise ValueError(f'Empty migration: {path.name}')
-        migrations[version] = Migration(version, match[2].replace('_', ' '), path.name,
-                                        hashlib.sha256(content).hexdigest(), sql)
-    if not migrations or sorted(migrations) != list(range(1, len(migrations) + 1)):
+        migrations.append(Migration(
+            version, match[2].replace('_', ' '), path.name,
+            hashlib.sha256(content).hexdigest(), sql
+        ))
+    if not migrations:
         raise ValueError('Expected consecutive SQL migrations starting at V001')
+    migrations.sort(key=lambda migration: migration.version)
+    for expected, migration in enumerate(migrations, start=1):
+        if 0 < migration.version < expected:
+            raise ValueError(f'Duplicate migration version {migration.version}')
+        if migration.version != expected:
+            raise ValueError(f'Expected migration version {expected}, found {migration.version}')
     return migrations
 
 
@@ -90,15 +96,14 @@ def migrate(database, directory):
             raise ValueError(f'Unsupported database version {current} or missing migration')
         history = db.execute("SELECT 1 FROM sqlite_schema WHERE name='schema_history'").fetchone()
         if not history:
-            _bootstrap(db, current, migrations[1])
+            _bootstrap(db, current, migrations[0])
         _validate(db, current, migrations)
-        for version in range(current + 1, len(migrations) + 1):
-            migration = migrations[version]
+        for migration in migrations[current:]:
             start = perf_counter_ns()
             execute_migration(db, migration)
             elapsed = (perf_counter_ns() - start) // 1_000_000
             _record(db, migration, elapsed)
-            db.execute(f'PRAGMA user_version = {version}')
+            db.execute(f'PRAGMA user_version = {migration.version}')
 
 def _bootstrap(db, current, initial):
     if current == 1:
@@ -117,7 +122,7 @@ def _validate(db, current, migrations):
     if [row[0] for row in rows] != list(range(1, current + 1)):
         raise ValueError('Schema history disagrees with PRAGMA user_version')
     for version, filename, checksum in rows:
-        migration = migrations[version]
+        migration = migrations[version - 1]
         if migration.filename != filename or migration.checksum != checksum:
             raise ValueError(f'Applied migration renamed or modified: {filename}')
 

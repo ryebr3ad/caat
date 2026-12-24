@@ -24,7 +24,6 @@ class MatchRepository:
     def __init__(self, database):
         self.database = database
         self.prices = PriceRepository(database)
-        database.initialize()
 
     def _read(self, db):
         rows = db.execute("""SELECT m.sheet, m.item, m.sku, p.*, h.*

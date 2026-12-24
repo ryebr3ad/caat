@@ -9,12 +9,15 @@ from backend.catalog import TcgCsvClient
 from backend.database import Database
 from backend.http_api import make_handler
 from backend.matches import MatchRepository
+from backend.migration_runner import MigrationRunner
 from backend.workbook import InventoryWorkbook
 
 
 def serve(workbook):
     root = Path(__file__).resolve().parent
-    matches = MatchRepository(Database(root / 'inventory.db'))
+    database = Database(root / 'inventory.db')
+    MigrationRunner(database, root / 'migrations').upgrade()
+    matches = MatchRepository(database)
     handler = make_handler(InventoryWorkbook(workbook), TcgCsvClient(), matches)
     with ThreadingHTTPServer(('127.0.0.1', 8765), handler) as server:
         url = f'http://127.0.0.1:{server.server_port}/'

@@ -15,13 +15,22 @@ class Migration:
     checksum: str
     sql: str
 
+VERSION_PATTERN = r'V([0-9]{3,})__'
+DESCRIPTION_PATTERN = r'([A-Za-z0-9]+(?:_[A-Za-z0-9]+)*)'
+EXTENSION_PATTERN = r'\.sql'
+
+MIGRATION_PATTERN = re.compile(
+    VERSION_PATTERN + 
+    DESCRIPTION_PATTERN + 
+    EXTENSION_PATTERN
+)
 
 def discover(directory):
     migrations = {}
     for path in directory.iterdir():
         if path.suffix.lower() != '.sql':
             continue
-        match = re.fullmatch(r'V([0-9]{3,})__([A-Za-z0-9]+(?:_[A-Za-z0-9]+)*)\.sql', path.name)
+        match = MIGRATION_PATTERN.fullmatch(path.name)
         if not match or not path.is_file():
             raise ValueError(f'Invalid migration filename: {path.name}')
         version = int(match[1])
@@ -72,53 +81,49 @@ def schema(db):
     return {name: ' '.join(sql.split()) for name, sql in rows}
 
 
-class MigrationRunner:
-    def __init__(self, database, directory):
-        self.database = database
-        self.directory = Path(directory)
 
-    def upgrade(self):
-        migrations = discover(self.directory)
-        with self.database.transaction(write=True) as db:
-            current = db.execute('PRAGMA user_version').fetchone()[0]
-            if not 0 <= current <= len(migrations):
-                raise ValueError(f'Unsupported database version {current} or missing migration')
-            history = db.execute("SELECT 1 FROM sqlite_schema WHERE name='schema_history'").fetchone()
-            if not history:
-                self._bootstrap(db, current, migrations[1])
-            self._validate(db, current, migrations)
-            for version in range(current + 1, len(migrations) + 1):
-                migration = migrations[version]
-                start = perf_counter_ns()
-                execute_migration(db, migration)
-                elapsed = (perf_counter_ns() - start) // 1_000_000
-                self._record(db, migration, elapsed)
-                db.execute(f'PRAGMA user_version = {version}')
-
-    def _bootstrap(self, db, current, initial):
-        if current == 1:
-            with closing(sqlite3.connect(':memory:')) as reference:
-                execute_migration(reference, initial)
-                if schema(db) != schema(reference):
-                    raise ValueError('Existing schema differs from V001. Cannot baseline.')
-        elif current != 0 or schema(db):
-            raise ValueError('Cannot initialize an unrecognized database without schema history')
-        db.execute(Path(__file__).with_name('schema_history.sql').read_text(encoding='utf-8'))
-        if current == 1:
-            self._record(db, initial, 0, baseline=True)
-
-    def _validate(self, db, current, migrations):
-        rows = db.execute('SELECT version, filename, checksum FROM schema_history ORDER BY version').fetchall()
-        if [row[0] for row in rows] != list(range(1, current + 1)):
-            raise ValueError('Schema history disagrees with PRAGMA user_version')
-        for version, filename, checksum in rows:
+def migrate(database, directory):
+    migrations = discover(directory)
+    with database.transaction(write=True) as db:
+        current = db.execute('PRAGMA user_version').fetchone()[0]
+        if not 0 <= current <= len(migrations):
+            raise ValueError(f'Unsupported database version {current} or missing migration')
+        history = db.execute("SELECT 1 FROM sqlite_schema WHERE name='schema_history'").fetchone()
+        if not history:
+            _bootstrap(db, current, migrations[1])
+        _validate(db, current, migrations)
+        for version in range(current + 1, len(migrations) + 1):
             migration = migrations[version]
-            if migration.filename != filename or migration.checksum != checksum:
-                raise ValueError(f'Applied migration renamed or modified: {filename}')
+            start = perf_counter_ns()
+            execute_migration(db, migration)
+            elapsed = (perf_counter_ns() - start) // 1_000_000
+            _record(db, migration, elapsed)
+            db.execute(f'PRAGMA user_version = {version}')
 
-    def _record(self, db, migration, elapsed, baseline=False):
-        db.execute("""INSERT INTO schema_history
-                      (version, description, filename, checksum, execution_time_ms, baseline)
-                      VALUES (?, ?, ?, ?, ?, ?)""",
-                   (migration.version, migration.description, migration.filename,
-                    migration.checksum, elapsed, baseline))
+def _bootstrap(db, current, initial):
+    if current == 1:
+        with closing(sqlite3.connect(':memory:')) as reference:
+            execute_migration(reference, initial)
+            if schema(db) != schema(reference):
+                raise ValueError('Existing schema differs from V001. Cannot baseline.')
+    elif current != 0 or schema(db):
+        raise ValueError('Cannot initialize an unrecognized database without schema history')
+    db.execute(Path(__file__).with_name('schema_history.sql').read_text(encoding='utf-8'))
+    if current == 1:
+        _record(db, initial, 0, baseline=True)
+
+def _validate(db, current, migrations):
+    rows = db.execute('SELECT version, filename, checksum FROM schema_history ORDER BY version').fetchall()
+    if [row[0] for row in rows] != list(range(1, current + 1)):
+        raise ValueError('Schema history disagrees with PRAGMA user_version')
+    for version, filename, checksum in rows:
+        migration = migrations[version]
+        if migration.filename != filename or migration.checksum != checksum:
+            raise ValueError(f'Applied migration renamed or modified: {filename}')
+
+def _record(db, migration, elapsed, baseline=False):
+    db.execute("""INSERT INTO schema_history
+                  (version, description, filename, checksum, execution_time_ms, baseline)
+                  VALUES (?, ?, ?, ?, ?, ?)""",
+               (migration.version, migration.description, migration.filename,
+                migration.checksum, elapsed, baseline))

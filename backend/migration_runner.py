@@ -60,6 +60,9 @@ def migration_permissions(action, first, second, database, source):
         return sqlite3.SQLITE_DENY
     if first == 'schema_history' and action != sqlite3.SQLITE_READ:
         return sqlite3.SQLITE_DENY
+    # For ALTER TABLE, SQLite passes the database name first and the table name second.
+    if action == sqlite3.SQLITE_ALTER_TABLE and second == 'schema_history':
+        return sqlite3.SQLITE_DENY
     return sqlite3.SQLITE_OK
 
 

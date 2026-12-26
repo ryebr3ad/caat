@@ -52,7 +52,7 @@ def discover(directory: Path) -> list[Migration]:
             raise ValueError(f'Expected migration version {expected}, found {migration.version}')
     return migrations
 
-
+# SQLite requires five arguments in this callback function, so preserve this method signature
 def migration_permissions(action, first, second, database, source):
     # Only the runner may end the transaction or advance its bookkeeping.
     if action in (sqlite3.SQLITE_TRANSACTION, sqlite3.SQLITE_SAVEPOINT,
